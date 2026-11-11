@@ -18,5 +18,8 @@ safetygraph = "safetygraph.cli:main"
 [tool.setuptools]
 packages = ["safetygraph"]
 
+[tool.setuptools.package-data]
+safetygraph = ["static/*.html"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

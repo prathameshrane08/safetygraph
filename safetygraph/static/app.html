@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SafetyGraph</title>
+<style>
+:root {
+  --bg: #f6f6f3; --panel: #ffffff; --side: #fbfbf9; --ink: #1c1c1a; --muted: #6a6a64; --line: #e0e0da;
+  --accent: #2257d6; --accent-ink: #ffffff; --error: #c4321f; --warn: #b07400; --ok: #23824a; --stale: #8a4fc4;
+  --hazard: #fbe9e5; --req: #e8eefb; --comp: #eaf4e6; --file: #f1f1ee; --test: #f4ecfb; --dim: .16;
+  --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141513; --panel: #1d1e1c; --side: #181917; --ink: #ececea; --muted: #9b9b95; --line: #31322e;
+    --accent: #7ba3ff; --accent-ink: #0d1424; --error: #ff7b67; --warn: #f0b443; --ok: #5cc98a; --stale: #c79bff;
+    --hazard: #3a2420; --req: #1f2a40; --comp: #21301e; --file: #292a27; --test: #2d2338; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141513; --panel: #1d1e1c; --side: #181917; --ink: #ececea; --muted: #9b9b95; --line: #31322e;
+  --accent: #7ba3ff; --accent-ink: #0d1424; --error: #ff7b67; --warn: #f0b443; --ok: #5cc98a; --stale: #c79bff;
+  --hazard: #3a2420; --req: #1f2a40; --comp: #21301e; --file: #292a27; --test: #2d2338; --shadow: none;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+.layout { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+aside.nav { background: var(--side); border-right: 1px solid var(--line); padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; position: sticky; top: 0; height: 100vh; }
+.brand { font-weight: 700; font-size: 17px; padding: 0 8px 4px; display: flex; align-items: center; gap: 8px; }
+.brand i { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); display: inline-block; position: relative; }
+.brand i::after { content: ""; position: absolute; inset: 6px; border: 2px solid var(--accent-ink); border-radius: 50%; }
+.tag { color: var(--muted); font-size: 12px; padding: 0 8px 12px; }
+.navbtn { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 8px 10px; cursor: pointer; color: var(--muted); }
+.navbtn:hover { background: var(--line); color: var(--ink); }
+.navbtn.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+.navbtn .count { margin-left: auto; font-size: 11px; border-radius: 999px; padding: 0 7px; background: var(--line); color: var(--ink); }
+.navbtn .count.bad { background: var(--error); color: #fff; }
+.navfoot { margin-top: auto; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); padding: 0 8px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 6px; }
+.dot.on { background: var(--ok); }
+main { padding: 20px 28px 48px; min-width: 0; }
+.topbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.topbar h1 { font-size: 20px; margin: 0; }
+.topbar .spacer { flex: 1; }
+select.proj { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); max-width: 320px; }
+.btn { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 12px; cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.danger { color: var(--error); }
+.btn.small { padding: 3px 9px; font-size: 12px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.pill { display: inline-block; font-size: 11px; line-height: 18px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill.error, .pill.failed { color: var(--error); border-color: var(--error); }
+.pill.warning { color: var(--warn); border-color: var(--warn); }
+.pill.pass { color: var(--ok); border-color: var(--ok); }
+.pill.stale { color: var(--stale); border-color: var(--stale); }
+.pill.sample { color: var(--warn); border-color: var(--warn); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; box-shadow: var(--shadow); }
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.stat b { font-size: 26px; display: block; line-height: 1.2; }
+.stat span { color: var(--muted); font-size: 12px; }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 10px; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+h2 { font-size: 15px; margin: 22px 0 10px; }
+h3 { font-size: 14px; margin: 0 0 6px; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.list .li { padding: 10px 0; border-top: 1px solid var(--line); }
+.list .li:first-child { border-top: 0; }
+.why { font: 11px/1.45 ui-monospace, Menlo, monospace; color: var(--muted); word-break: break-word; margin-top: 2px; }
+.banner { border: 1px solid var(--warn); background: color-mix(in srgb, var(--warn) 10%, var(--panel)); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+/* map */
+.mapwrap { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; }
+.canvas { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: auto; max-height: calc(100vh - 170px); }
+.detail { max-height: calc(100vh - 170px); overflow: auto; }
+svg text { fill: var(--ink); font-size: 11px; pointer-events: none; }
+svg .colhead { fill: var(--muted); font-size: 11px; letter-spacing: .05em; }
+.node rect { stroke: var(--line); stroke-width: 1; cursor: pointer; }
+.node.hazard rect { fill: var(--hazard); } .node.requirement rect { fill: var(--req); }
+.node.component rect { fill: var(--comp); } .node.file rect { fill: var(--file); } .node.test rect { fill: var(--test); }
+.node.sev-error rect { stroke: var(--error); stroke-width: 2; }
+.node.sev-warning rect { stroke: var(--warn); stroke-width: 2; }
+.node.hit rect { stroke: var(--accent); stroke-width: 2; }
+.node.sel rect { stroke: var(--accent); stroke-width: 3; }
+.node:focus { outline: none; } .node:focus rect { stroke: var(--accent); stroke-width: 3; }
+.edge { fill: none; stroke: var(--line); stroke-width: 1.3; }
+.edge.hit { stroke: var(--accent); stroke-width: 2; }
+.dimmed .node:not(.hit):not(.sel), .dimmed .edge:not(.hit) { opacity: var(--dim); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; color: var(--muted); font-size: 12px; margin-bottom: 10px; align-items: center; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 1px solid var(--line); }
+/* forms */
+input[type=text], input[type=search], textarea, select.f { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); }
+textarea { min-height: 80px; resize: vertical; }
+label.f { display: block; font-size: 12px; color: var(--muted); margin: 12px 0 4px; }
+.checks { max-height: 150px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; background: var(--bg); }
+.checks label { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; font-size: 13px; cursor: pointer; }
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: flex-start; justify-content: center; padding: 6vh 16px; z-index: 10; overflow: auto; }
+.modal.on { display: flex; }
+.modal .card { width: 100%; max-width: 560px; }
+.toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 10px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 20; max-width: 90vw; }
+.toast.on { opacity: 1; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 9px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; border-top: 0; }
+.spinner { width: 16px; height: 16px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; display: inline-block; vertical-align: -3px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.answer { white-space: pre-wrap; }
+.empty { text-align: center; padding: 40px 16px; color: var(--muted); }
+@media (max-width: 1100px) { .mapwrap { grid-template-columns: 1fr; } .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; }
+  aside.nav { position: static; height: auto; flex-direction: row; flex-wrap: wrap; padding: 10px; }
+  .brand { width: 100%; } .tag, .navfoot { display: none; }
+  .navbtn { width: auto; }
+  main { padding: 16px; }
+  .grid2, .grid4 { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="layout">
+  <aside class="nav" aria-label="Main">
+    <div class="brand"><i></i>SafetyGraph</div>
+    <div class="tag">Safety cases for cars, medical devices and energy systems</div>
+    <button class="navbtn" data-page="overview">Overview</button>
+    <button class="navbtn" data-page="map">Trace map</button>
+    <button class="navbtn" data-page="impact">Change impact</button>
+    <button class="navbtn" data-page="findings">Findings <span class="count" id="c-findings"></span></button>
+    <button class="navbtn" data-page="suggest">Suggested hazards <span class="count" id="c-suggest"></span></button>
+    <button class="navbtn" data-page="tests">Tests</button>
+    <button class="navbtn" data-page="regs">Regulations &amp; AI</button>
+    <div class="navfoot">
+      <div><span class="dot" id="aidot"></span><span id="aistatus">Checking AI model…</span></div>
+      <div id="libstatus"></div>
+      <div class="row"><button class="btn small" id="themebtn" type="button">Light / dark</button>
+      <button class="btn small danger" id="quitbtn" type="button">Quit</button></div>
+    </div>
+  </aside>
+  <main>
+    <div class="topbar">
+      <select class="proj" id="projsel" aria-label="Project"></select>
+      <span class="pill" id="sectorpill"></span>
+      <div class="spacer"></div>
+      <button class="btn" id="newprojbtn" type="button">+ New project</button>
+    </div>
+    <div id="samplebanner" class="banner" hidden>
+      <span>This is a <b>sample project</b>, so it's read-only (the demo depends on it). Make your own copy to add, edit or record test results.</span>
+      <button class="btn primary small" id="copybtn" type="button">Make my own copy</button>
+    </div>
+    <div id="page"></div>
+  </main>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="card" id="modalcard"></div></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const S = { projects: [], key: null, data: null, page: 'overview', status: null, selected: null, impactSel: new Set(), regsQ: '', regsSector: '', regsOut: '' };
+  const KIND_LABEL = { hazard: 'Hazard', requirement: 'Requirement', component: 'Component', test: 'Test', file: 'Source file' };
+
+  // ---------- helpers ----------
+  async function api(path, body) {
+    const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+    const r = await fetch(path, opt);
+    const j = await r.json().catch(() => ({ error: 'Bad response from the app' }));
+    if (!r.ok) throw new Error(j.error || 'Request failed');
+    return j;
+  }
+  let toastT;
+  function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
+  const byId = () => Object.fromEntries((S.data ? S.data.nodes : []).map(n => [n.id, n]));
+  const pct = (a, b) => b ? Math.round(100 * a / b) : 100;
+  function statusPill(n) {
+    if (!n) return '';
+    if (n.kind === 'test') return `<span class="pill ${n.status === 'pass' ? 'pass' : n.status === 'stale' ? 'stale' : n.status === 'failed' ? 'failed' : ''}">${esc(n.status === 'stale' ? 'pass, outdated' : n.status)}</span>`;
+    if (n.severity) return `<span class="pill ${n.severity}">${n.severity === 'error' ? 'problem' : esc(n.severity)}</span>`;
+    return '';
+  }
+  const lvl = n => n && n.integrity ? `<span class="pill">${esc(n.integrity)}</span>` : '';
+  const editable = () => S.data && !S.data.sample;
+  function link(id) { return `<a href="#" data-go="${esc(id)}">${esc(id)}</a>`; }
+  function wireGo(root) {
+    root.querySelectorAll('[data-go]').forEach(a => a.onclick = ev => { ev.preventDefault(); S.selected = a.dataset.go; go('map'); });
+  }
+
+  // ---------- theme ----------
+  const root = document.documentElement;
+  try { const t = localStorage.getItem('sg-theme'); if (t) root.dataset.theme = t; } catch (e) {}
+  $('#themebtn').onclick = () => {
+    const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+    try { localStorage.setItem('sg-theme', root.dataset.theme); } catch (e) {}
+  };
+
+  // ---------- navigation ----------
+  document.querySelectorAll('.navbtn').forEach(b => b.onclick = () => go(b.dataset.page));
+  function go(page) {
+    S.page = page;
+    document.querySelectorAll('.navbtn').forEach(b => b.classList.toggle('on', b.dataset.page === page));
+    try { history.replaceState(null, '', '#' + page); } catch (e) {}
+    render();
+  }
+
+  // ---------- loading ----------
+  async function loadProjects(selectKey) {
+    S.projects = await api('/api/projects');
+    const sel = $('#projsel');
+    sel.innerHTML = S.projects.map(p => `<option value="${esc(p.key)}">${esc(p.name)}${p.sample && !/sample/i.test(p.name) ? ' (sample)' : ''}</option>`).join('');
+    let key = selectKey;
+    try { key = key || localStorage.getItem('sg-project'); } catch (e) {}
+    if (!S.projects.some(p => p.key === key)) key = S.projects.length ? S.projects[0].key : null;
+    sel.value = key || '';
+    await loadProject(key);
+  }
+  $('#projsel').onchange = e => { S.selected = null; S.impactSel.clear(); loadProject(e.target.value); };
+  async function loadProject(key) {
+    S.key = key;
+    if (!key) { S.data = null; render(); return; }
+    try { localStorage.setItem('sg-project', key); } catch (e) {}
+    $('#page').innerHTML = '<div class="empty"><span class="spinner"></span> Loading…</div>';
+    try { S.data = await api('/api/project?key=' + encodeURIComponent(key)); }
+    catch (e) { S.data = null; $('#page').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+    $('#sectorpill').textContent = S.data.sector + ' · ' + S.data.standards;
+    $('#samplebanner').hidden = !S.data.sample;
+    const errs = S.data.findings.filter(f => f.severity === 'error').length;
+    const c = $('#c-findings'); c.textContent = S.data.findings.length || ''; c.classList.toggle('bad', errs > 0);
+    $('#c-suggest').textContent = S.data.suggestions.filter(s => s.status === 'missing').length || '';
+    render();
+  }
+  async function reload(msg) { await loadProject(S.key); if (msg) toast(msg); }
+  async function loadStatus() {
+    try {
+      S.status = await api('/api/status');
+      $('#aidot').classList.toggle('on', !!S.status.model);
+      $('#aistatus').textContent = S.status.model ? 'AI model ready (' + S.status.model + ')' : 'AI model off (open Ollama)';
+      $('#libstatus').textContent = `${S.status.clauses.toLocaleString()} law clauses · ${S.status.recalls.toLocaleString()} recalls`;
+    } catch (e) { $('#aistatus').textContent = 'Status unavailable'; }
+  }
+
+  // ---------- pages ----------
+  function render() {
+    const P = $('#page');
+    if (!S.data) { P.innerHTML = '<div class="empty">No project yet. Click <b>+ New project</b> to start.</div>'; return; }
+    ({ overview, map, impact, findings, suggest, tests, regs })[S.page](P);
+    wireGo(P);
+  }
+
+  function overview(P) {
+    const D = S.data, errs = D.findings.filter(f => f.severity === 'error');
+    const miss = D.suggestions.filter(s => s.status === 'missing');
+    const counts = k => D.nodes.filter(n => n.kind === k).length;
+    const stat = (label, [a, b], hint) => `<div class="card stat"><b>${a}<span class="muted" style="font-size:16px">/${b}</span></b><span>${label}</span><div class="bar"><i style="width:${pct(a, b)}%"></i></div><div class="small muted" style="margin-top:6px">${hint}</div></div>`;
+    P.innerHTML = `
+      <div class="grid4">
+        ${stat('Dangers with protection', D.coverage.hazards, 'Every hazard needs a requirement that mitigates it.')}
+        ${stat('Requirements with a test', D.coverage.requirements, 'Lowest-level requirements need a test.')}
+        ${stat('Tests valid right now', D.coverage.tests, 'Passed, and nothing changed since.')}
+        <div class="card stat"><b style="color:${errs.length ? 'var(--error)' : 'var(--ok)'}">${errs.length}</b><span>Problems to fix</span>
+          <div class="small muted" style="margin-top:16px">${counts('hazard')} hazards · ${counts('requirement')} requirements · ${counts('component')} components · ${counts('test')} tests</div></div>
+      </div>
+      <div class="grid2" style="margin-top:16px">
+        <div class="card"><h3>Problems to fix</h3>
+          ${errs.length ? '<div class="list">' + errs.slice(0, 6).map(f => `<div class="li"><span class="pill error">problem</span> ${link(f.artifact)} ${esc(f.message)}</div>`).join('') + '</div>'
+            + (errs.length > 6 ? `<p><a href="#" id="allf">See all ${errs.length} →</a></p>` : '') : '<p class="muted">No problems. The safety case is complete.</p>'}
+        </div>
+        <div class="card"><h3>Dangers you may have missed</h3>
+          <p class="small muted">From ${S.status ? S.status.recalls.toLocaleString() : ''} real recalls of cars, medical devices and power products.</p>
+          ${miss.length ? '<div class="list">' + miss.slice(0, 5).map(s => `<div class="li"><b>${esc(s.label)}</b> <span class="muted small">${s.incidents} recalls</span></div>`).join('') + '</div><p><a href="#" id="alls">See the evidence →</a></p>'
+            : '<p class="muted">Nothing obvious missing.</p>'}
+        </div>
+      </div>
+      <h2>What you can do here</h2>
+      <div class="grid4">
+        ${[['map', 'Trace map', 'See how every danger connects to rules, code and tests.'], ['impact', 'Change impact', 'Pick what changed and see what is affected.'],
+           ['tests', 'Tests', 'Record a pass or fail; see outdated results.'], ['regs', 'Regulations & AI', 'Search real law text or ask a question.']]
+          .map(([p, t, d]) => `<button class="card" data-nav="${p}" style="text-align:left;cursor:pointer"><h3>${t} →</h3><span class="small muted">${d}</span></button>`).join('')}
+      </div>`;
+    P.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => go(b.dataset.nav));
+    const af = $('#allf'); if (af) af.onclick = e => { e.preventDefault(); go('findings'); };
+    const as = $('#alls'); if (as) as.onclick = e => { e.preventDefault(); go('suggest'); };
+  }
+
+  // ----- trace map -----
+  function map(P) {
+    const D = S.data, B = byId();
+    P.innerHTML = `
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <div class="legend">
+          <span><i class="sw" style="background:var(--hazard)"></i>Hazard</span><span><i class="sw" style="background:var(--req)"></i>Requirement</span>
+          <span><i class="sw" style="background:var(--comp)"></i>Component</span><span><i class="sw" style="background:var(--file)"></i>Source file</span>
+          <span><i class="sw" style="background:var(--test)"></i>Test</span><span><i class="sw" style="border:2px solid var(--error)"></i>Has a problem</span>
+        </div>
+        <div class="row">${['hazard', 'requirement', 'component', 'test'].map(k => `<button class="btn small" data-add="${k}" ${editable() ? '' : 'disabled title="Make your own copy to edit"'}>+ ${KIND_LABEL[k]}</button>`).join('')}</div>
+      </div>
+      <div class="mapwrap">
+        <div class="canvas"><svg id="svg"></svg></div>
+        <div class="card detail" id="detail"></div>
+      </div>`;
+    P.querySelectorAll('[data-add]').forEach(b => b.onclick = () => openEditor(b.dataset.add, null));
+    if (!D.nodes.length) { $('#svg').outerHTML = '<div class="empty">Empty project. Start with <b>+ Hazard</b>.</div>'; showDetail(null); return; }
+    drawGraph($('#svg'), D);
+    showDetail(S.selected && B[S.selected] ? S.selected : null);
+  }
+
+  function drawGraph(svg, D) {
+    const W = 172, H = 36, GX = 60, GY = 12, TOP = 30, LEFT = 14;
+    const cols = {};
+    D.nodes.forEach(n => (cols[n.col] = cols[n.col] || []).push(n));
+    const keys = Object.keys(cols).map(Number).sort((a, b) => a - b);
+    const nb = {};
+    D.edges.forEach(e => { (nb[e.to] = nb[e.to] || []).push(e.from); (nb[e.from] = nb[e.from] || []).push(e.to); });
+    const pos = {};
+    keys.forEach((c, ci) => {
+      const list = cols[c];
+      if (ci) {
+        list.forEach(n => { const ys = (nb[n.id] || []).filter(m => pos[m]).map(m => pos[m].y); n._b = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : 1e9; });
+        list.sort((a, b) => a._b - b._b || a.id.localeCompare(b.id));
+      } else list.sort((a, b) => a.id.localeCompare(b.id));
+      list.forEach((n, i) => pos[n.id] = { x: LEFT + ci * (W + GX), y: TOP + i * (H + GY) });
+    });
+    const rows = Math.max(...keys.map(c => cols[c].length));
+    const w = LEFT * 2 + keys.length * (W + GX) - GX, h = TOP + rows * (H + GY) + 8;
+    svg.setAttribute('width', w); svg.setAttribute('height', h); svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    const names = { hazard: 'HAZARDS', requirement: 'REQUIREMENTS', component: 'COMPONENTS', file: 'SOURCE FILES', test: 'TESTS' };
+    let o = '';
+    keys.forEach((c, ci) => { const k = cols[c][0].kind; o += `<text class="colhead" x="${LEFT + ci * (W + GX)}" y="17">${names[k]}${k === 'requirement' ? ' · LEVEL ' + c : ''}</text>`; });
+    D.edges.forEach(e => {
+      const a = pos[e.from], b = pos[e.to]; if (!a || !b) return;
+      const x1 = a.x + W, y1 = a.y + H / 2, x2 = b.x, y2 = b.y + H / 2, mx = (x1 + x2) / 2;
+      o += `<path class="edge" data-from="${esc(e.from)}" data-to="${esc(e.to)}" d="M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2},${y2}"><title>${esc(e.from + ' ' + e.label + ' ' + e.to)}</title></path>`;
+    });
+    D.nodes.forEach(n => {
+      const p = pos[n.id];
+      const tag = n.integrity ? ' · ' + n.integrity : (n.kind === 'test' && n.status ? ' · ' + (n.status === 'stale' ? 'outdated' : n.status) : '');
+      o += `<g class="node ${n.kind} ${n.severity ? 'sev-' + n.severity : ''}" data-id="${esc(n.id)}" transform="translate(${p.x},${p.y})" tabindex="0" role="button" aria-label="${esc(n.id + ' ' + n.title)}">
+        <rect width="${W}" height="${H}" rx="8"></rect>
+        <text x="9" y="15" style="font-weight:600">${esc((n.kind === 'file' ? n.title : n.id) + tag)}</text>
+        <text x="9" y="29" style="fill:var(--muted)">${esc((n.kind === 'file' ? '' : n.title).slice(0, 27))}</text><title>${esc(n.id + ': ' + n.title)}</title></g>`;
+    });
+    svg.innerHTML = o;
+    svg.onclick = ev => { const g = ev.target.closest('.node'); if (g) { S.selected = g.dataset.id; showDetail(g.dataset.id); } };
+    svg.onkeydown = ev => { const g = ev.target.closest('.node'); if (g && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); S.selected = g.dataset.id; showDetail(g.dataset.id); } };
+  }
+
+  function impactList(title, items, B) {
+    if (!items.length) return '';
+    return `<h2 style="margin-top:14px">${title} (${items.length})</h2><div class="list">` + items.map(i => {
+      const n = B[i.id] || {};
+      return `<div class="li">${link(i.id)} ${esc(n.title || i.title || '')} ${lvl(n)} ${statusPill(n)}${i.note ? `<div class="small muted">${esc(i.note)}</div>` : ''}<div class="why">${esc(i.why)}</div></div>`;
+    }).join('') + '</div>';
+  }
+
+  function showDetail(id) {
+    const box = $('#detail'), svg = $('#svg'), B = byId();
+    if (!box) return;
+    if (!id || !B[id]) {
+      if (svg && svg.classList) { svg.classList.remove('dimmed'); svg.querySelectorAll('.sel,.hit').forEach(x => x.classList.remove('sel', 'hit')); }
+      box.innerHTML = '<h3>Click any box</h3><p class="muted">You will see its details, its problems, and everything a change to it would affect.</p>';
+      return;
+    }
+    const n = B[id], imp = S.data.impacts[id];
+    const hit = new Set([id, ...imp.hazards, ...imp.requirements, ...imp.components, ...imp.tests].map(x => x.id || x));
+    svg.classList.add('dimmed');
+    svg.querySelectorAll('.node').forEach(g => { g.classList.toggle('sel', g.dataset.id === id); g.classList.toggle('hit', hit.has(g.dataset.id) && g.dataset.id !== id); });
+    svg.querySelectorAll('.edge').forEach(p => p.classList.toggle('hit', hit.has(p.dataset.from) && hit.has(p.dataset.to)));
+    const fs = S.data.findings.filter(f => f.artifact === id);
+    const canEdit = editable() && n.kind !== 'file';
+    const total = imp.hazards.length + imp.requirements.length + imp.components.length + imp.tests.length;
+    box.innerHTML = `
+      <div class="small muted">${KIND_LABEL[n.kind]}</div>
+      <h3 style="font-size:16px">${esc(n.kind === 'file' ? n.text : n.id + ' · ' + n.title)} ${lvl(n)} ${statusPill(n)}</h3>
+      ${n.text && n.kind !== 'file' ? `<p>${esc(n.text)}</p>` : ''}
+      ${n.files && n.files.length ? `<p class="small">Files: ${n.files.map(esc).join(', ')}</p>` : ''}
+      ${fs.map(f => `<div class="card" style="padding:10px;margin:8px 0"><span class="pill ${f.severity}">${f.severity === 'error' ? 'problem' : esc(f.severity)}</span> ${esc(f.message)}<div class="small muted">${f.refs.map(esc).join('<br>')}</div></div>`).join('')}
+      ${canEdit ? `<div class="row" style="margin:10px 0"><button class="btn small" id="editbtn">Edit</button><button class="btn small danger" id="delbtn">Delete</button></div>` : ''}
+      <h2 style="margin-top:16px">If this changes${imp.highest ? ' · highest level touched: ' + esc(imp.highest) : ''}</h2>
+      ${total ? '' : '<p class="muted">Nothing else depends on it.</p>'}
+      ${impactList('Dangers affected', imp.hazards, B)}${impactList('Requirements to re-check', imp.requirements, B)}
+      ${impactList('Components to re-inspect', imp.components, B)}${impactList('Tests to run again', imp.tests, B)}`;
+    wireGo(box);
+    box.querySelectorAll('[data-go]').forEach(a => a.onclick = ev => { ev.preventDefault(); S.selected = a.dataset.go; showDetail(a.dataset.go); });
+    if (canEdit) {
+      $('#editbtn').onclick = () => openEditor(n.kind, n);
+      $('#delbtn').onclick = async () => {
+        if (!confirmInline(box, `Delete ${n.id}? Links to it are removed too.`, async () => {
+          try { await api('/api/artifact/delete', { key: S.key, id: n.id }); S.selected = null; await reload(`${n.id} deleted`); }
+          catch (e) { toast(e.message); }
+        })) return;
+      };
+    }
+  }
+
+  // inline confirm (no browser dialogs)
+  function confirmInline(container, text, onYes) {
+    const div = document.createElement('div');
+    div.className = 'banner'; div.innerHTML = `<span>${esc(text)}</span><button class="btn small danger">Yes, delete</button><button class="btn small">Cancel</button>`;
+    container.prepend(div);
+    const [yes, no] = div.querySelectorAll('button');
+    yes.onclick = () => { div.remove(); onYes(); };
+    no.onclick = () => div.remove();
+    return false;
+  }
+
+  // ----- change impact -----
+  function impact(P) {
+    const D = S.data, B = byId();
+    const groups = [['file', 'Source files'], ['hazard', 'Hazards'], ['requirement', 'Requirements'], ['component', 'Components'], ['test', 'Tests']];
+    P.innerHTML = `
+      <div class="grid2" style="grid-template-columns:minmax(0,340px) minmax(0,1fr)">
+        <div class="card">
+          <h3>1. What changed?</h3><p class="small muted">Tick everything that was changed, then press Analyse.</p>
+          <input type="search" id="isearch" placeholder="Filter…" aria-label="Filter items">
+          <div id="ichecks" style="max-height:52vh;overflow:auto;margin-top:8px"></div>
+          <div class="row" style="margin-top:10px"><button class="btn primary" id="ibtn">Analyse</button><button class="btn" id="iclear">Clear</button></div>
+        </div>
+        <div class="card" id="iout"><h3>2. What is affected</h3><p class="muted">Results appear here.</p></div>
+      </div>`;
+    function drawChecks(filter) {
+      const f = (filter || '').toLowerCase();
+      $('#ichecks').innerHTML = groups.map(([k, label]) => {
+        const items = D.nodes.filter(n => n.kind === k && (!f || (n.id + ' ' + n.title).toLowerCase().includes(f)));
+        if (!items.length) return '';
+        return `<div class="small muted" style="margin:8px 0 2px">${label}</div>` + items.map(n =>
+          `<label style="display:flex;gap:8px;padding:3px 0;cursor:pointer"><input type="checkbox" value="${esc(n.id)}" ${S.impactSel.has(n.id) ? 'checked' : ''}><span>${esc(k === 'file' ? n.text : n.id)} <span class="muted small">${esc(k === 'file' ? '' : n.title)}</span></span></label>`).join('');
+      }).join('');
+      $('#ichecks').querySelectorAll('input').forEach(c => c.onchange = () => c.checked ? S.impactSel.add(c.value) : S.impactSel.delete(c.value));
+    }
+    drawChecks('');
+    $('#isearch').oninput = e => drawChecks(e.target.value);
+    $('#iclear').onclick = () => { S.impactSel.clear(); drawChecks($('#isearch').value); $('#iout').innerHTML = '<h3>2. What is affected</h3><p class="muted">Results appear here.</p>'; };
+    $('#ibtn').onclick = async () => {
+      if (!S.impactSel.size) { toast('Tick at least one item first'); return; }
+      $('#iout').innerHTML = '<span class="spinner"></span> Analysing…';
+      try {
+        const r = await api('/api/impact', { key: S.key, changed: [...S.impactSel] });
+        const total = r.hazards.length + r.requirements.length + r.components.length + r.tests.length;
+        $('#iout').innerHTML = `<h3>2. What is affected</h3>
+          ${r.highest ? `<p>Highest safety level touched: <span class="pill error">${esc(r.highest)}</span></p>` : ''}
+          ${total ? '' : '<p class="muted">Nothing else in the safety case depends on these changes.</p>'}
+          ${impactList('Dangers affected', r.hazards, B)}${impactList('Requirements to re-check', r.requirements, B)}
+          ${impactList('Components to re-inspect', r.components, B)}${impactList('Tests to run again', r.tests, B)}
+          ${r.untraced.length ? `<h2>Not linked to anything</h2><p>${r.untraced.map(esc).join(', ')}: belongs to no component, so nobody knows if it is safety-relevant.</p>` : ''}
+          ${r.refs.length ? `<p class="small muted" style="margin-top:14px">Process references: ${r.refs.map(esc).join('; ')}</p>` : ''}`;
+        wireGo($('#iout'));
+      } catch (e) { $('#iout').innerHTML = `<p>${esc(e.message)}</p>`; }
+    };
+  }
+
+  // ----- findings -----
+  function findings(P) {
+    const F = S.data.findings;
+    const kinds = { error: 'Problems', warning: 'Warnings', info: 'Notes' };
+    P.innerHTML = !F.length ? '<div class="card empty">No problems found. The safety case is complete. 🎉</div>' :
+      Object.entries(kinds).map(([sev, label]) => {
+        const items = F.filter(f => f.severity === sev);
+        if (!items.length) return '';
+        return `<h2>${label} (${items.length})</h2>` + items.map(f => {
+          const n = byId()[f.artifact];
+          return `<div class="card" style="margin-bottom:10px"><div class="row"><span class="pill ${sev}">${sev === 'error' ? 'problem' : esc(sev)}</span>${n ? link(f.artifact) : esc(f.artifact)} <b>${esc(n ? n.title : '')}</b></div>
+            <p style="margin:6px 0">${esc(f.message)}</p><div class="small muted">${f.refs.map(esc).join('<br>')}</div></div>`;
+        }).join('');
+      }).join('') + '<p class="small muted">Clause references are pointers; confirm them against your licensed edition of each standard.</p>';
+  }
+
+  // ----- suggestions -----
+  function suggest(P) {
+    const D = S.data;
+    if (!D.suggestions.length) { P.innerHTML = '<div class="card empty">No recall data loaded.</div>'; return; }
+    const miss = D.suggestions.filter(s => s.status === 'missing'), cov = D.suggestions.filter(s => s.status === 'covered');
+    const sectors = s => Object.entries(s.by_sector).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(' · ');
+    P.innerHTML = `<p class="muted">Kinds of failure that show up in real recalls of products like this one. Each is a question to consider, not a verdict.</p>
+      <h2>Not covered by any of your hazards (${miss.length})</h2>` +
+      miss.map((s, i) => `<div class="card" style="margin-bottom:12px">
+        <div class="row" style="justify-content:space-between"><div><b>${esc(s.label)}</b> <span class="muted small">${s.incidents} recalls · ${esc(sectors(s))}</span></div>
+        <button class="btn small primary" data-adopt="${i}" ${editable() ? '' : 'disabled title="Make your own copy to edit"'}>+ Add as hazard</button></div>
+        <div class="list" style="margin-top:6px">${s.examples.map(e => `<div class="li"><a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.source)} ${esc(e.id)}</a> <span class="small muted">${esc(e.date)}${e.matched ? ' · matched “' + esc(e.matched) + '”' : ''}</span><div>${esc(e.text)}</div></div>`).join('')}</div></div>`).join('') +
+      `<h2>Covered, and confirmed by real recalls (${cov.length})</h2><div class="card"><div class="list">` +
+      cov.map(s => `<div class="li"><b>${esc(s.label)}</b>: ${s.covered_by.map(link).join(', ')} <span class="muted small">${s.incidents} recalls · ${esc(sectors(s))}</span></div>`).join('') + '</div></div>';
+    P.querySelectorAll('[data-adopt]').forEach(b => b.onclick = () => {
+      const s = miss[+b.dataset.adopt], ex = s.examples[0];
+      openEditor('hazard', null, { title: s.label, text: `Raised from ${s.incidents} public recalls${ex ? ', e.g. ' + ex.source + ' ' + ex.id + ': ' + ex.text.slice(0, 160) : ''}.` });
+    });
+  }
+
+  // ----- tests -----
+  function tests(P) {
+    const D = S.data, B = byId();
+    const ts = D.nodes.filter(n => n.kind === 'test');
+    if (!ts.length) { P.innerHTML = '<div class="card empty">No tests yet. Add one on the Trace map.</div>'; return; }
+    P.innerHTML = `<div class="card"><p class="muted" style="margin-top:0">A result counts only while the code and requirements it covers stay the same. Change them and it becomes <span class="pill stale">pass, outdated</span>.</p>
+      <table><thead><tr><th>Test</th><th>Checks</th><th>Status</th><th>History</th><th>Record a result</th></tr></thead><tbody>` +
+      ts.map(t => {
+        const hist = (D.results[t.id] || []).slice().reverse();
+        return `<tr><td>${link(t.id)}<div class="small">${esc(t.title)}</div></td>
+          <td class="small">${(t.links.verifies || []).map(link).join(', ') || '<span class="muted">nothing</span>'}</td>
+          <td>${statusPill(t)}</td>
+          <td class="small muted">${hist.slice(0, 3).map(h => `${esc(h.date)} ${esc(h.status)}${h.note ? ' – ' + esc(h.note) : ''}`).join('<br>') || '—'}</td>
+          <td><div class="row"><input type="text" placeholder="Note (optional)" data-note="${esc(t.id)}" style="max-width:170px" ${editable() ? '' : 'disabled'}>
+            <button class="btn small" data-rec="pass" data-test="${esc(t.id)}" ${editable() ? '' : 'disabled'}>Passed</button>
+            <button class="btn small danger" data-rec="fail" data-test="${esc(t.id)}" ${editable() ? '' : 'disabled'}>Failed</button></div></td></tr>`;
+      }).join('') + '</tbody></table></div>';
+    P.querySelectorAll('[data-rec]').forEach(b => b.onclick = async () => {
+      const note = P.querySelector(`[data-note="${CSS.escape(b.dataset.test)}"]`).value;
+      try { await api('/api/record', { key: S.key, test: b.dataset.test, status: b.dataset.rec, note }); await reload(`${b.dataset.test} recorded as ${b.dataset.rec === 'pass' ? 'passed' : 'failed'}`); }
+      catch (e) { toast(e.message); }
+    });
+  }
+
+  // ----- regulations & AI -----
+  function regs(P) {
+    const sectorOpts = [['', 'All sectors'], ['automotive', 'Automotive'], ['medical', 'Medical'], ['energy', 'Energy']];
+    P.innerHTML = `<div class="card">
+        <h3>Ask about the law, or search it</h3>
+        <p class="small muted">${S.status ? S.status.clauses.toLocaleString() : ''} clauses of US federal regulations: EV safety (FMVSS 305/305a), lithium batteries, medical devices (21 CFR 803/806/820) and power utilities (29 CFR 1910.269).</p>
+        <textarea id="rq" placeholder="e.g. What must the vehicle do when a battery thermal event happens?" style="min-height:64px">${esc(S.regsQ)}</textarea>
+        <div class="row" style="margin-top:8px">
+          <select class="f" id="rsector" style="width:auto">${sectorOpts.map(([v, l]) => `<option value="${v}" ${S.regsSector === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <button class="btn primary" id="rask">Ask the AI</button><button class="btn" id="rsearch">Just search</button>
+          <span class="small muted">The AI answers only from real law text and cites it. It runs on this computer.</span>
+        </div></div>
+      <div id="rout" style="margin-top:16px">${S.regsOut}</div>`;
+    const q = () => { S.regsQ = $('#rq').value.trim(); S.regsSector = $('#rsector').value; return S.regsQ; };
+    const clauses = list => list.map(c => `<div class="li"><a href="${esc(c.url)}" target="_blank" rel="noopener"><b>${esc(c.citation)}</b></a> <span class="small muted">${esc(c.heading)}</span>
+      ${c.context ? `<div class="small muted">Part of: ${esc(c.context.slice(0, 160))}</div>` : ''}<div>${esc(c.text)}</div></div>`).join('');
+    $('#rsearch').onclick = async () => {
+      if (!q()) return toast('Type something first');
+      $('#rout').innerHTML = '<span class="spinner"></span> Searching…';
+      try {
+        const r = await api('/api/regs/search?q=' + encodeURIComponent(S.regsQ) + '&sector=' + encodeURIComponent(S.regsSector));
+        S.regsOut = `<div class="card"><h3>${r.length} matching clauses</h3><div class="list">${clauses(r) || '<p class="muted">Nothing found.</p>'}</div></div>`;
+      } catch (e) { S.regsOut = `<div class="card">${esc(e.message)}</div>`; }
+      $('#rout').innerHTML = S.regsOut;
+    };
+    $('#rask').onclick = async () => {
+      if (!q()) return toast('Type a question first');
+      $('#rout').innerHTML = '<div class="card"><span class="spinner"></span> The AI is reading the law… (30–60 seconds)</div>';
+      try {
+        const r = await api('/api/ask', { question: S.regsQ, sector: S.regsSector });
+        const cited = new Set(r.cited || []);
+        const answer = esc(r.answer || '').replace(/\[(\d+)\]/g, (m, n) => { const s = r.sources[+n - 1]; return s ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">[${esc(s.citation)}]</a>` : m; });
+        S.regsOut = `<div class="card">
+            ${r.answer ? `<h3>Answer</h3><div class="answer">${answer}</div><p class="small muted">Written by the local AI model ${esc(r.model || '')}, using only the clauses below.${(r.invalid || []).length ? ' Warning: it referred to passages it was not given.' : ''}</p>` : `<p>${esc(r.note || '')}</p>`}
+          </div>
+          <div class="card" style="margin-top:12px"><h3>Clauses it was given</h3><div class="list">${clauses(r.sources.map(s => ({ ...s, heading: cited.has(s.n) ? '✓ cited in the answer' : '' })))}</div></div>`;
+      } catch (e) { S.regsOut = `<div class="card">${esc(e.message)}</div>`; }
+      $('#rout').innerHTML = S.regsOut;
+    };
+  }
+
+  // ---------- editor ----------
+  function nextId(kind) {
+    const ids = S.data.nodes.filter(n => n.kind === kind).map(n => n.id);
+    const prefix = { hazard: 'H-', requirement: 'REQ-', component: 'COMP-', test: 'T-' }[kind];
+    let max = 0;
+    ids.forEach(id => { const m = id.match(/^(.*?)(\d+)$/); if (m && m[1] === prefix) max = Math.max(max, +m[2]); });
+    return prefix + String(max + 1).padStart(2, '0');
+  }
+  function checkList(name, kind, selected, exclude) {
+    const items = S.data.nodes.filter(n => n.kind === kind && n.id !== exclude);
+    if (!items.length) return `<div class="small muted">No ${kind}s yet.</div>`;
+    return `<div class="checks">${items.map(n => `<label><input type="checkbox" name="${name}" value="${esc(n.id)}" ${selected.includes(n.id) ? 'checked' : ''}><span><b>${esc(n.id)}</b> ${esc(n.title)}</span></label>`).join('')}</div>`;
+  }
+  function openEditor(kind, node, preset) {
+    if (!editable()) { toast('Make your own copy of the sample to edit'); return; }
+    const isNew = !node, v = node || { id: nextId(kind), title: '', text: '', integrity: '', links: {}, attrs: {}, files: [] };
+    if (preset) Object.assign(v, preset);
+    const L = v.links || {}, A = v.attrs || {};
+    const levels = S.data.levels;
+    let body = `
+      <h3 style="font-size:16px">${isNew ? 'New' : 'Edit'} ${KIND_LABEL[kind].toLowerCase()}</h3>
+      <label class="f" for="e-id">ID</label><input type="text" id="e-id" value="${esc(v.id)}" ${isNew ? '' : 'readonly'}>
+      <label class="f" for="e-title">Title</label><input type="text" id="e-title" value="${esc(v.title)}">
+      <label class="f" for="e-text">Description</label><textarea id="e-text">${esc(v.text)}</textarea>`;
+    if (kind !== 'component') body += `<label class="f" for="e-int">Safety level</label><select class="f" id="e-int"><option value="">(not set)</option>${levels.map(l => `<option ${v.integrity === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+    if (kind === 'hazard' && S.data.sector_key === 'automotive') {
+      const sel = (id, label, max, val) => `<div><label class="f" for="${id}">${label}</label><select class="f" id="${id}"><option value=""></option>${Array.from({ length: max + 1 }, (_, i) => `<option ${String(val) === String(i) ? 'selected' : ''}>${i}</option>`).join('')}</select></div>`;
+      body += `<div class="grid4" style="grid-template-columns:repeat(3,1fr);gap:8px">${sel('e-s', 'Severity (S0–S3)', 3, A.severity)}${sel('e-e', 'Exposure (E0–E4)', 4, A.exposure)}${sel('e-c', 'Controllability (C0–C3)', 3, A.controllability)}</div>
+        <div class="small muted" style="margin-top:4px">If set, the app checks the safety level against these.</div>`;
+    }
+    if (kind === 'requirement') {
+      body += `<label class="f">Protects against (hazards)</label>${checkList('mitigates', 'hazard', L.mitigates || [])}
+        <label class="f">Comes from (parent requirements)</label>${checkList('derives_from', 'requirement', L.derives_from || [], v.id)}
+        <label class="f">Implemented by (components)</label>${checkList('allocated_to', 'component', L.allocated_to || [])}`;
+    }
+    if (kind === 'component') body += `<label class="f" for="e-files">Source files (inside the project folder, comma-separated)</label><input type="text" id="e-files" value="${esc((v.files || []).join(', '))}" placeholder="src/monitor.c">`;
+    if (kind === 'test') body += `<label class="f">Checks (requirements)</label>${checkList('verifies', 'requirement', L.verifies || [])}
+      <label class="f" for="e-method">Method</label><input type="text" id="e-method" value="${esc(A.method || '')}" placeholder="e.g. unit test, hardware-in-the-loop">`;
+    body += `<div id="e-err" class="small" style="color:var(--error);margin-top:10px"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="e-cancel">Cancel</button><button class="btn primary" id="e-save">Save</button></div>`;
+    $('#modalcard').innerHTML = body;
+    $('#modal').classList.add('on');
+    setTimeout(() => (isNew ? $('#e-id') : $('#e-title')).focus(), 30);
+    $('#e-cancel').onclick = closeEditor;
+    $('#e-save').onclick = async () => {
+      const pick = name => [...document.querySelectorAll(`#modalcard input[name="${name}"]:checked`)].map(c => c.value);
+      const data = { id: $('#e-id').value.trim(), title: $('#e-title').value.trim(), text: $('#e-text').value.trim(), attrs: {} };
+      if ($('#e-int')) data.integrity = $('#e-int').value;
+      if (kind === 'requirement') { data.mitigates = pick('mitigates'); data.derives_from = pick('derives_from'); data.allocated_to = pick('allocated_to'); }
+      if (kind === 'component') data.files = $('#e-files').value;
+      if (kind === 'test') { data.verifies = pick('verifies'); data.attrs.method = $('#e-method').value; }
+      if ($('#e-s')) { data.attrs.severity = $('#e-s').value; data.attrs.exposure = $('#e-e').value; data.attrs.controllability = $('#e-c').value; }
+      // keep other attributes the editor does not show
+      Object.entries(A).forEach(([k, val]) => { if (!(k in data.attrs)) data.attrs[k] = val; });
+      try {
+        await api('/api/artifact', { key: S.key, kind, data, is_new: isNew });
+        closeEditor(); S.selected = data.id;
+        await reload(`${data.id} saved`);
+      } catch (e) { $('#e-err').textContent = e.message; }
+    };
+  }
+  function closeEditor() { $('#modal').classList.remove('on'); }
+  $('#modal').onclick = e => { if (e.target.id === 'modal') closeEditor(); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeEditor(); });
+
+  // ---------- projects ----------
+  $('#copybtn').onclick = async () => {
+    try { const r = await api('/api/project/copy', { key: S.key }); await loadProjects(r.key); toast('Your own copy is ready. You can edit it now.'); }
+    catch (e) { toast(e.message); }
+  };
+  $('#newprojbtn').onclick = () => {
+    $('#modalcard').innerHTML = `<h3 style="font-size:16px">New project</h3>
+      <label class="f" for="np-name">Name</label><input type="text" id="np-name" placeholder="e.g. E-bike battery controller">
+      <label class="f" for="np-sector">Sector</label><select class="f" id="np-sector">
+        <option value="automotive">Automotive (ISO 26262, ASIL)</option><option value="medical">Medical devices (IEC 62304 / ISO 14971)</option><option value="energy">Energy / industrial (IEC 61508, SIL)</option></select>
+      <div id="np-err" class="small" style="color:var(--error);margin-top:10px"></div>
+      <div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="np-cancel">Cancel</button><button class="btn primary" id="np-save">Create</button></div>`;
+    $('#modal').classList.add('on'); setTimeout(() => $('#np-name').focus(), 30);
+    $('#np-cancel').onclick = closeEditor;
+    $('#np-save').onclick = async () => {
+      try { const r = await api('/api/project/new', { name: $('#np-name').value, sector: $('#np-sector').value }); closeEditor(); await loadProjects(r.key); go('map'); toast('Project created. Start by adding a hazard.'); }
+      catch (e) { $('#np-err').textContent = e.message; }
+    };
+  };
+  $('#quitbtn').onclick = async () => {
+    try { await api('/api/quit', {}); } catch (e) {}
+    document.body.innerHTML = '<div class="empty" style="padding-top:20vh"><h2>SafetyGraph has stopped.</h2><p>You can close this tab. Open the SafetyGraph app again any time.</p></div>';
+  };
+
+  // ---------- start ----------
+  const start = (location.hash || '').slice(1);
+  S.page = ['overview', 'map', 'impact', 'findings', 'suggest', 'tests', 'regs'].includes(start) ? start : 'overview';
+  document.querySelectorAll('.navbtn').forEach(b => b.classList.toggle('on', b.dataset.page === S.page));
+  loadStatus().then(() => loadProjects());
+})();
+</script>
+</body>
+</html>

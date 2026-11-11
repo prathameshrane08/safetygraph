@@ -30,7 +30,29 @@ Every EV maker, battery and charger supplier, grid equipment vendor and medical 
 
 Design rule: **code computes every fact.** Nothing in a finding or impact report is guessed. A language model may later *explain* results, but it never decides them.
 
-## Quickstart
+## Use the app
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+./scripts/make-mac-app.sh        # builds SafetyGraph.app in ~/Applications (macOS)
+```
+
+Then open **SafetyGraph** from Launchpad or Spotlight. It runs on your computer only (127.0.0.1) and opens in the browser:
+
+| Page | What you do there |
+|---|---|
+| Overview | coverage scores, problems to fix, dangers you may have missed |
+| Trace map | the whole safety case as a map; click any box to see what a change to it affects; add, edit and delete items with forms |
+| Change impact | tick what changed (files, requirements, hazards...) and get everything affected, with the reason |
+| Findings | every gap, with the standard clause it relates to |
+| Suggested hazards | failure types from real recalls that no hazard covers; turn one into a hazard with one click |
+| Tests | record a pass or fail; results that the code has moved past show as outdated |
+| Regulations & AI | search 2,000+ clauses of US regulations or ask a question; the local AI answers only from the law text and cites it |
+
+Sample projects are read-only (the demo and tests depend on them); **Make my own copy** gives you an editable one. **+ New project** starts from scratch. On other systems, run `safetygraph app` instead of the macOS script.
+
+## Command line
+
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
@@ -105,6 +127,7 @@ Any of the four artifact files may be a `.csv` instead (link columns separated b
 ## Architecture
 
 ```
+server.py    local web app: JSON API + static/app.html (127.0.0.1 only, Host-checked); samples read-only
 loader ──> Project ──> TraceGraph ──┬─> checks   (findings + coverage)
  (YAML/CSV)                         ├─> impact   (affected set + explanation paths)
                                     ├─> fingerprint (evidence freshness)

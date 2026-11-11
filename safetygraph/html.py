@@ -44,7 +44,8 @@ def _columns(project: Project, g: TraceGraph) -> dict[str, int]:
     return col
 
 
-def build_data(project: Project) -> dict:
+def build_data(project: Project, incidents=None, reglib=None) -> dict:
+    """incidents / reglib: pass preloaded libraries to avoid reloading them (the app does)."""
     g = TraceGraph(project)
     sector = get_sector(project.sector)
     findings = run_checks(project, g)
@@ -78,6 +79,8 @@ def build_data(project: Project) -> dict:
                 "severity": worst.get(a.id, ""),
                 "status": status,
                 "files": a.files,
+                "links": a.links,
+                "attrs": a.attrs,
             }
         )
     for f in sorted(g.components_of_file):
@@ -116,6 +119,8 @@ def build_data(project: Project) -> dict:
         "project": project.name,
         "sector": sector.label,
         "standards": sector.standards,
+        "sector_key": sector.key,
+        "levels": list(sector.levels),
         "coverage": {
             "hazards": [cov.hazards_mitigated, cov.hazards],
             "requirements": [cov.leaf_requirements_verified, cov.leaf_requirements],
@@ -136,7 +141,8 @@ def build_data(project: Project) -> dict:
         from .incidents import load_library
         from .themes import suggest
 
-        incidents = load_library()
+        if incidents is None:
+            incidents = load_library()
         if incidents:
             for s in suggest(project, incidents):
                 data["suggestions"].append(
@@ -160,7 +166,7 @@ def build_data(project: Project) -> dict:
     try:
         from .regs import RegLibrary
 
-        lib = RegLibrary.load()
+        lib = reglib if reglib is not None else RegLibrary.load()
         if len(lib):
             for h in sorted(project.of_kind("hazard"), key=lambda a: a.id):
                 hits = lib.search(f"{h.title} {h.text}", k=3, sector=project.sector, min_score=8.0)

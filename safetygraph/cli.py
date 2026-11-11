@@ -360,6 +360,10 @@ def main(argv: list[str] | None = None) -> int:
         from .menu import menu
 
         return menu()
+    if argv[0] == "app":
+        from .server import DEFAULT_PORT, serve
+
+        return serve(port=DEFAULT_PORT, open_browser="--no-browser" not in argv)
     if argv[0] == "demo":
         from .menu import demo
 
