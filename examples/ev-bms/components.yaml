@@ -1,0 +1,19 @@
+components:
+  - id: COMP-AFE
+    title: Analog front-end driver
+    files: [src/afe_driver.c]
+  - id: COMP-CELLMON
+    title: Cell voltage monitor
+    files: [src/cell_monitor.c]
+  - id: COMP-THERMAL
+    title: Thermal monitor
+    files: [src/thermal_monitor.c]
+  - id: COMP-FAULTMGR
+    title: Fault manager
+    files: [src/fault_manager.c]
+  - id: COMP-CONTACTOR
+    title: Contactor driver
+    files: [src/contactor.c]
+  - id: COMP-ISO
+    title: Isolation monitor
+    files: [src/isolation_monitor.c]

@@ -1,0 +1,21 @@
+tests:
+  - id: T-01
+    title: Motor runaway injection
+    text: Force the motor 10% above the commanded rate and expect a stop within 200 ms.
+    verifies: [SWR-01]
+  - id: T-02
+    title: Watchdog cut-off
+    text: Halt the supervisor task and expect motor power to be cut within 200 ms.
+    verifies: [SWR-02]
+  - id: T-03
+    title: Occlusion alarm timing
+    text: Clamp the line at 25 mL/h and expect OCCLUSION within 30 s.
+    verifies: [SWR-03]
+  - id: T-04
+    title: Runtime estimate accuracy
+    text: Discharge three battery packs at 20, 25 and 40 C and compare estimated with actual runtime.
+    verifies: [SWR-04]
+  - id: T-05
+    title: Alarm escalation
+    text: Leave a medium-priority alarm unacknowledged and expect high priority after 2 minutes.
+    verifies: [SWR-05]

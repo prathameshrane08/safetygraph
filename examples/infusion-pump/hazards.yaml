@@ -1,0 +1,21 @@
+hazards:
+  - id: H-01
+    title: Over-infusion from motor runaway
+    text: The pumping motor runs faster than commanded and the patient receives too much drug.
+    integrity: Class C
+  - id: H-02
+    title: Under-infusion from an undetected occlusion
+    text: The line is blocked downstream, no alarm is raised and therapy silently stops.
+    integrity: Class C
+  - id: H-03
+    title: Therapy stops when the battery runs out
+    text: The pump runs on battery during transport and shuts down when the battery is depleted, interrupting therapy.
+    integrity: Class C
+  - id: H-04
+    title: Air embolism from air in the line
+    text: An air bubble is pumped into the patient's vein.
+    integrity: Class C
+  - id: H-05
+    title: Wrong dose programmed by the user
+    text: A nurse enters 10 mL/h instead of 1.0 mL/h and the pump accepts it.
+    integrity: Class B

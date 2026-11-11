@@ -1,0 +1,6 @@
+# SYNTHETIC SAMPLE: an illustrative EV high-voltage battery management system.
+# Values are realistic in shape but invented; not a real product's safety case.
+name: EV battery management system (sample)
+sector: automotive
+# Technology words used to pick relevant public recalls for hazard suggestions.
+keywords: [battery, batteries, lithium, cell, high voltage, high-voltage, contactor, charging, charger, inverter, propulsion]

@@ -1,0 +1,6 @@
+# SYNTHETIC SAMPLE: an illustrative large-volume infusion pump.
+# Values are realistic in shape but invented; not a real product's risk file.
+name: Infusion pump (sample)
+sector: medical
+# Technology words used to pick relevant public recalls for hazard suggestions.
+keywords: [infusion, pump, battery, batteries, alarm, occlusion, air-in-line, air in line, flow rate]

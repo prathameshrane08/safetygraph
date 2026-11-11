@@ -1,0 +1,48 @@
+hazards:
+  - id: H-01
+    title: Thermal runaway from cell overcharge
+    text: A cell is charged above its maximum voltage during DC fast charging, leading to thermal runaway and fire.
+    severity: 3
+    exposure: 4
+    controllability: 3
+    integrity: ASIL D
+
+  - id: H-02
+    title: Thermal runaway from cell overtemperature
+    text: Cell temperature exceeds its safe limit during high-power discharge, leading to thermal runaway.
+    severity: 3
+    exposure: 3
+    controllability: 3
+    integrity: ASIL C
+
+  - id: H-03
+    title: Unintended loss of propulsion power
+    text: Main contactors open while driving, causing sudden loss of propulsion at speed.
+    severity: 2
+    exposure: 4
+    controllability: 2
+    integrity: ASIL B
+
+  - id: H-04
+    title: Electric shock from high-voltage isolation failure
+    text: Isolation between the HV system and chassis degrades, exposing occupants or technicians to shock.
+    severity: 3
+    exposure: 2
+    controllability: 3
+    integrity: ASIL B
+
+  - id: H-05
+    title: High voltage present after a crash
+    text: Contactors remain closed after a crash, leaving HV on damaged cabling.
+    severity: 3
+    exposure: 2
+    controllability: 3
+    integrity: ASIL B
+
+  - id: H-06
+    title: Internal short after deep discharge
+    text: A deeply discharged cell grows copper dendrites and shorts internally on the next charge.
+    severity: 3
+    exposure: 2
+    controllability: 3
+    integrity: ASIL B

@@ -1,0 +1,60 @@
+requirements:
+  # Risk control measures
+  - id: RC-01
+    title: Independent motor supervision
+    text: Motor speed shall be measured independently of the motor controller and infusion stopped if it deviates more than 5% from the commanded rate.
+    integrity: Class C
+    mitigates: [H-01]
+  - id: RC-02
+    title: Downstream occlusion detection
+    text: A downstream occlusion shall raise a high-priority alarm and stop infusion within 30 s at 25 mL/h.
+    integrity: Class C
+    mitigates: [H-02]
+  - id: RC-03
+    title: Battery depletion warning
+    text: The pump shall raise a low-battery alarm at least 30 minutes before the battery is depleted, escalating to high priority 5 minutes before.
+    integrity: Class C
+    mitigates: [H-03]
+  - id: RC-04
+    title: Air-in-line detection
+    text: Infusion shall stop and alarm when a single air bubble larger than 50 microlitres is detected.
+    integrity: Class C
+    mitigates: [H-04]
+
+  # Software requirements
+  - id: SWR-01
+    title: Motor speed supervisor
+    text: The supervisor shall compare encoder speed with the commanded rate every 100 ms and stop the motor after two consecutive deviations above 5%.
+    integrity: Class C
+    derives_from: [RC-01]
+    allocated_to: [COMP-MOTOR]
+  - id: SWR-02
+    title: Independent watchdog
+    text: A hardware watchdog shall cut motor power if the supervisor misses two consecutive 100 ms cycles.
+    integrity: Class C
+    derives_from: [RC-01]
+    allocated_to: [COMP-WATCHDOG]
+  - id: SWR-03
+    title: Occlusion pressure threshold
+    text: The occlusion monitor shall raise OCCLUSION when downstream pressure exceeds 525 mmHg for 2 s.
+    integrity: Class C
+    derives_from: [RC-02]
+    allocated_to: [COMP-OCCL]
+  - id: SWR-04
+    title: Remaining runtime estimate
+    text: The battery monitor shall estimate remaining runtime from voltage, current and temperature, with an error below 10%.
+    integrity: Class B
+    derives_from: [RC-03]
+    allocated_to: [COMP-BATT]
+  - id: SWR-05
+    title: Alarm escalation
+    text: Unacknowledged medium-priority alarms shall escalate to high priority after 2 minutes.
+    integrity: Class C
+    derives_from: [RC-02, RC-03]
+    allocated_to: [COMP-ALARM]
+  - id: SWR-06
+    title: Air bubble detection
+    text: The air-in-line monitor shall integrate ultrasonic sensor readings and raise AIR_IN_LINE for a bubble above 50 microlitres.
+    integrity: Class C
+    derives_from: [RC-04]
+    allocated_to: [COMP-AIL]

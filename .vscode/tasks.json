@@ -1,0 +1,24 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "1. Check for gaps", "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/safetygraph check examples/ev-bms", "problemMatcher": [] },
+    { "label": "2. Impact of a code change (cell_monitor.c)", "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/safetygraph impact examples/ev-bms src/cell_monitor.c", "problemMatcher": [] },
+    { "label": "3. Trace a hazard (H-01)", "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/safetygraph trace examples/ev-bms H-01", "problemMatcher": [] },
+    { "label": "4. Suggest missing hazards from recalls", "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/safetygraph suggest examples/ev-bms", "problemMatcher": [] },
+    { "label": "5. Ask the regulations a question", "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/safetygraph ask \"${input:question}\"", "problemMatcher": [] },
+    { "label": "6. Build and open the web report", "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/safetygraph html examples/ev-bms --out examples/ev-bms/safetygraph-report.html && open examples/ev-bms/safetygraph-report.html",
+      "problemMatcher": [] },
+    { "label": "7. Run all tests", "type": "shell",
+      "command": "${workspaceFolder}/.venv/bin/pytest -q", "problemMatcher": [], "group": { "kind": "test", "isDefault": true } }
+  ],
+  "inputs": [
+    { "id": "question", "type": "promptString", "description": "Your question about the regulations",
+      "default": "What must the vehicle do when a battery thermal event happens?" }
+  ]
+}

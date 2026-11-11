@@ -1,0 +1,19 @@
+components:
+  - id: COMP-MOTOR
+    title: Motor supervisor
+    files: [src/motor_supervisor.c]
+  - id: COMP-WATCHDOG
+    title: Watchdog
+    files: [src/watchdog.c]
+  - id: COMP-OCCL
+    title: Occlusion monitor
+    files: [src/occlusion.c]
+  - id: COMP-BATT
+    title: Battery monitor
+    files: [src/battery_monitor.c]
+  - id: COMP-ALARM
+    title: Alarm manager
+    files: [src/alarm_manager.c]
+  - id: COMP-AIL
+    title: Air-in-line monitor
+    files: [src/air_in_line.c]

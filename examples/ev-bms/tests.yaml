@@ -1,0 +1,36 @@
+tests:
+  - id: T-01
+    title: Overvoltage injection on single cell
+    text: Inject 4.30 V on one cell channel and expect OVERVOLT after the third sample.
+    verifies: [SWR-01]
+    method: software unit test
+  - id: T-02
+    title: Fault-to-contactor timing
+    text: Raise OVERVOLT and OVERTEMP faults and measure time until the contactor open command.
+    verifies: [SWR-02]
+    method: software integration test
+  - id: T-03
+    title: Thermal threshold sweep
+    text: Sweep cell temperature 50-70 C and check derate and trip points.
+    verifies: [SWR-03]
+    method: software unit test
+  - id: T-04
+    title: Isolation fault detection
+    text: Insert a 200 kohm fault resistor between HV+ and chassis and expect an isolation fault.
+    verifies: [SWR-04]
+    method: hardware-in-the-loop
+  - id: T-05
+    title: Overcharge scenario on HIL rig
+    text: Simulate a charger fault that overcharges one cell and check the contactors open before 4.35 V.
+    verifies: [SG-01]
+    method: hardware-in-the-loop
+  - id: T-06
+    title: Contactor request authentication
+    text: Send unauthenticated and authenticated open requests and check only valid ones are accepted.
+    verifies: [SWR-06]
+    method: software integration test
+  - id: T-07
+    title: Redundant AFE sampling
+    text: Disable one AFE channel and check the second still samples every 10 ms and a channel fault is raised.
+    verifies: [TSR-01]
+    method: hardware-in-the-loop

@@ -1,0 +1,93 @@
+requirements:
+  # Safety goals
+  - id: SG-01
+    title: Prevent thermal runaway due to overcharge
+    integrity: ASIL D
+    mitigates: [H-01]
+  - id: SG-02
+    title: Prevent thermal runaway due to overtemperature
+    integrity: ASIL C
+    mitigates: [H-02]
+  - id: SG-03
+    title: Avoid unintended loss of propulsion power
+    integrity: ASIL B
+    mitigates: [H-03]
+  - id: SG-04
+    title: Prevent electric shock from isolation failure
+    integrity: ASIL B
+    mitigates: [H-04]
+  - id: SG-05
+    title: Disconnect high voltage after a crash
+    integrity: ASIL B
+    mitigates: [H-05]
+
+  # Functional safety requirements
+  - id: FSR-01
+    title: Detect cell overvoltage and open contactors
+    text: Any cell voltage above the maximum limit shall be detected and the main contactors opened within 100 ms.
+    integrity: ASIL D
+    derives_from: [SG-01]
+  - id: FSR-02
+    title: Detect cell overtemperature and limit current
+    text: Cell temperature above the derating limit shall reduce permitted current; above the trip limit the contactors shall open.
+    integrity: ASIL C
+    derives_from: [SG-02]
+  - id: FSR-03
+    title: Only open contactors on a valid request
+    text: Contactors shall open only on request from the BMS safety logic or the vehicle control unit.
+    integrity: ASIL B
+    derives_from: [SG-03]
+  - id: FSR-04
+    title: Monitor HV isolation
+    text: Isolation resistance shall be monitored continuously and a fault reported to the vehicle.
+    integrity: ASIL B
+    derives_from: [SG-04]
+  - id: FSR-05
+    title: Open contactors on crash signal
+    text: On a crash signal the contactors shall open within 50 ms and their open state shall be confirmed.
+    integrity: ASIL B
+    derives_from: [SG-05]
+
+  # Technical and software safety requirements
+  - id: TSR-01
+    title: Redundant cell voltage sampling
+    text: Cell voltages shall be sampled every 10 ms on two independent AFE channels.
+    integrity: ASIL D
+    derives_from: [FSR-01]
+    allocated_to: [COMP-AFE]
+  - id: SWR-01
+    title: Overvoltage detection logic
+    text: The cell monitor shall compare each cell voltage with the 4.25 V limit and raise an OVERVOLT fault after 3 consecutive samples above it.
+    integrity: ASIL D
+    derives_from: [FSR-01]
+    allocated_to: [COMP-CELLMON]
+  - id: SWR-02
+    title: Fault reaction timing
+    text: The fault manager shall command the contactors open within 20 ms of an OVERVOLT or OVERTEMP fault.
+    integrity: ASIL D
+    derives_from: [FSR-01, FSR-02]
+    allocated_to: [COMP-FAULTMGR, COMP-CONTACTOR]
+  - id: SWR-03
+    title: Thermal thresholds
+    text: The thermal monitor shall derate current above 60 C and raise an OVERTEMP fault above 65 C.
+    integrity: ASIL C
+    derives_from: [FSR-02]
+    allocated_to: [COMP-THERMAL]
+  - id: SWR-04
+    title: Isolation measurement
+    text: The isolation monitor shall measure isolation resistance every 1 s and report a fault below 500 ohm per volt.
+    integrity: ASIL A
+    derives_from: [FSR-04]
+    allocated_to: [COMP-ISO]
+  - id: TSR-05
+    title: Contactor weld detection
+    text: The contactor driver shall read back the auxiliary contacts and flag a welded contactor within 100 ms of an open command.
+    integrity: ASIL B
+    derives_from: [FSR-05]
+    allocated_to: [COMP-CONTACTOR]
+  - id: SWR-06
+    title: Contactor request validation
+    text: Contactor open requests shall be accepted only from the fault manager or from an authenticated VCU message.
+    integrity: ASIL B
+    derives_from: [FSR-03]
+    allocated_to: [COMP-CONTACTOR]

@@ -1,0 +1,30 @@
+results:
+- test: T-01
+  status: pass
+  date: '2026-10-28'
+  fingerprint: ac47aab0f3758654
+- test: T-02
+  status: pass
+  date: '2026-10-28'
+  fingerprint: 4a353d5524fc9ab4
+- test: T-03
+  status: pass
+  date: '2026-10-28'
+  fingerprint: 32c81c64c247f502
+- test: T-05
+  status: pass
+  date: '2026-10-28'
+  fingerprint: 28e4529f5ee95af6
+- test: T-06
+  status: pass
+  date: '2026-10-28'
+  fingerprint: 079f39d86fcecc79
+- test: T-07
+  status: pass
+  date: '2026-10-28'
+  fingerprint: 4f36bf3315a1cefe
+- test: T-04
+  status: fail
+  date: '2026-10-29'
+  fingerprint: 85e177b04a305626
+  note: fault reported after 2.4 s, limit is 1 s
