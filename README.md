@@ -1,5 +1,7 @@
 # SafetyGraph
 
+**Live demo (view-only):** https://safetygraph.vercel.app
+
 **A live safety case for safety-critical engineering.** SafetyGraph links hazards → safety requirements → components → source code → tests → evidence. It tells you what is missing and what a change breaks, with the trace path behind every answer.
 
 One engine for three industries built on the same functional-safety lineage:
