@@ -129,7 +129,8 @@ def copy_project(key: str) -> str:
     shutil.copytree(src, d, ignore=shutil.ignore_patterns("*-report.html"))
     meta_path = d / "project.yaml"
     meta = yaml.safe_load(meta_path.read_text(encoding="utf-8")) or {}
-    meta["name"] = f"{meta.get('name', src.name)} (my copy)"
+    base = re.sub(r"\s*\(sample\)\s*", " ", str(meta.get("name", src.name))).strip()
+    meta["name"] = f"{base} (my copy)"
     meta_path.write_text(yaml.safe_dump(meta, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return f"projects/{d.name}"
 

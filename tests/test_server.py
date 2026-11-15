@@ -132,3 +132,9 @@ def test_http_api_and_host_guard(dirs):
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_copy_name_drops_sample_label(dirs):
+    key = server.copy_project("examples/ev-bms")
+    name = next(p["name"] for p in server.list_projects() if p["key"] == key)
+    assert "sample" not in name.lower() and name.endswith("(my copy)")
