@@ -10,7 +10,9 @@ import datetime as dt
 import json
 import os
 import re
+import secrets
 import shutil
+import tempfile
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -34,13 +36,22 @@ STATIC = Path(__file__).resolve().parent / "static"
 DEFAULT_PORT = 8765
 # Online demo mode (e.g. Vercel): any host name, view-only, no local AI.
 HOSTED = os.environ.get("SAFETYGRAPH_HOSTED") == "1"
-VIEW_ONLY = "This online demo is view-only. Download the SafetyGraph app to edit, record tests or ask the AI."
+VIEW_ONLY = "The AI runs on your own computer: download the SafetyGraph app to ask it questions."
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}$")
 
 
 class ApiError(Exception):
     pass
+
+
+class NotFound(Exception):
+    pass
+
+
+BROWSER_OPS = {"/api/project", "/api/impact", "/api/artifact", "/api/artifact/delete", "/api/record",
+               "/api/project/copy"}
+WRITE_OPS = {"/api/artifact", "/api/artifact/delete", "/api/record"}
 
 
 # -- libraries are loaded once --------------------------------------------------
@@ -61,6 +72,64 @@ def libraries():
 
 
 # -- projects ---------------------------------------------------------------------
+
+# Online demo: a visitor's own projects live in their browser (localStorage). Each
+# request carries the project's files; the server works on them in a temporary folder
+# and sends the changed files back. Nothing is kept on the server.
+BROWSER = "browser/"
+MAX_FILES, MAX_BYTES = 300, 900_000
+_SAFE_PATH = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.\-]*(/[A-Za-z0-9_][A-Za-z0-9_.\-]*)*$")
+_box = threading.local()
+
+
+def _check_files(files) -> dict[str, str]:
+    if not isinstance(files, dict) or not files:
+        raise ApiError("project files missing")
+    if len(files) > MAX_FILES or sum(len(str(v)) for v in files.values()) > MAX_BYTES:
+        raise ApiError("This browser project is too large for the online demo.")
+    for name, text in files.items():
+        if not isinstance(name, str) or not isinstance(text, str) or not _SAFE_PATH.match(name) or len(name) > 200:
+            raise ApiError("invalid file name in project")
+    if "project.yaml" not in files:
+        raise ApiError("project.yaml missing")
+    return files
+
+
+def export_files(root: Path) -> dict[str, str]:
+    out = {}
+    for f in sorted(root.rglob("*")):
+        if f.is_file() and not f.is_symlink() and not f.name.endswith("-report.html"):
+            try:
+                out[f.relative_to(root).as_posix()] = f.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue  # projects are text; skip anything else
+    return out
+
+
+class sandbox:
+    """Materialise a browser project's files in a temp folder for one request."""
+
+    def __init__(self, files):
+        self.files = _check_files(files)
+
+    def __enter__(self) -> Path:
+        self.tmp = tempfile.TemporaryDirectory(prefix="sg-")
+        root = Path(self.tmp.name) / "p"
+        for name, text in self.files.items():
+            f = root / name
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        _box.dir = root
+        return root
+
+    def __exit__(self, *exc):
+        _box.dir = None
+        self.tmp.cleanup()
+
+
+def _browser_key(name: str) -> str:
+    return f"{BROWSER}{_slug(name)}-{secrets.token_hex(3)}"
+
 
 
 def list_projects() -> list[dict]:
@@ -83,6 +152,11 @@ def list_projects() -> list[dict]:
 
 
 def project_dir(key: str) -> tuple[Path, bool]:
+    if key.startswith(BROWSER):
+        d = getattr(_box, "dir", None)
+        if d is None:
+            raise ApiError("This project is stored in your browser; reload the page.")
+        return d, False
     for p in list_projects():
         if p["key"] == key:
             root = SAMPLES if p["sample"] else MINE
@@ -110,31 +184,45 @@ def _unique_dir(base: str) -> Path:
     return d
 
 
-def new_project(name: str, sector: str) -> str:
+def new_project(name: str, sector: str):
     name = name.strip()
     if not name:
         raise ApiError("Give the project a name.")
     if sector not in SECTORS:
         raise ApiError("Choose a sector.")
+    files = {"project.yaml": yaml.safe_dump({"name": name, "sector": sector, "keywords": []}, sort_keys=False)}
+    for kind in KINDS:
+        files[f"{PLURAL[kind]}.yaml"] = yaml.safe_dump({PLURAL[kind]: []})
+    if HOSTED:
+        return {"key": _browser_key(name), "name": name, "sector": sector, "files": files}
     d = _unique_dir(_slug(name))
     d.mkdir(parents=True)
-    (d / "project.yaml").write_text(
-        yaml.safe_dump({"name": name, "sector": sector, "keywords": []}, sort_keys=False), encoding="utf-8"
-    )
-    for kind in KINDS:
-        (d / f"{PLURAL[kind]}.yaml").write_text(yaml.safe_dump({PLURAL[kind]: []}), encoding="utf-8")
+    for fname, text in files.items():
+        (d / fname).write_text(text, encoding="utf-8")
     (d / "src").mkdir()
     return f"projects/{d.name}"
 
 
-def copy_project(key: str) -> str:
+def _copy_name(meta: dict, fallback: str) -> str:
+    base = re.sub(r"\s*\(sample\)\s*", " ", str(meta.get("name", fallback))).strip()
+    base = re.sub(r"\s*\(my copy\)$", "", base)
+    return f"{base} (my copy)"
+
+
+def copy_project(key: str):
     src, _ = project_dir(key)
+    if HOSTED:
+        files = export_files(src)
+        meta = yaml.safe_load(files.get("project.yaml", "")) or {}
+        meta["name"] = _copy_name(meta, src.name)
+        files["project.yaml"] = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True)
+        return {"key": _browser_key(meta["name"]), "name": meta["name"], "sector": str(meta.get("sector", "")),
+                "files": files}
     d = _unique_dir(f"{src.name}-copy")
     shutil.copytree(src, d, ignore=shutil.ignore_patterns("*-report.html"))
     meta_path = d / "project.yaml"
     meta = yaml.safe_load(meta_path.read_text(encoding="utf-8")) or {}
-    base = re.sub(r"\s*\(sample\)\s*", " ", str(meta.get("name", src.name))).strip()
-    meta["name"] = f"{base} (my copy)"
+    meta["name"] = _copy_name(meta, src.name)
     meta_path.write_text(yaml.safe_dump(meta, sort_keys=False, allow_unicode=True), encoding="utf-8")
     return f"projects/{d.name}"
 
@@ -403,33 +491,47 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError("expected JSON")
             body = self._body()
             path = urlparse(self.path).path
-            if HOSTED and path != "/api/impact":
+            key = str(body.get("key", ""))
+            if HOSTED and path in ("/api/ask", "/api/quit"):
                 raise ApiError(VIEW_ONLY)
-            if path == "/api/impact":
-                self._json(impact_payload(body.get("key", ""), list(body.get("changed") or [])))
-            elif path == "/api/ask":
-                self._json(ask(str(body.get("question", "")), body.get("sector")))
-            elif path == "/api/artifact":
-                aid = save_artifact(body.get("key", ""), body.get("kind", ""), body.get("data") or {}, bool(body.get("is_new")))
-                self._json({"ok": True, "id": aid})
-            elif path == "/api/artifact/delete":
-                delete_artifact(body.get("key", ""), str(body.get("id", "")))
-                self._json({"ok": True})
-            elif path == "/api/record":
-                fp = record_result(body.get("key", ""), str(body.get("test", "")), str(body.get("status", "")), str(body.get("note", "")))
-                self._json({"ok": True, "fingerprint": fp})
-            elif path == "/api/project/new":
-                self._json({"ok": True, "key": new_project(str(body.get("name", "")), str(body.get("sector", "")))})
-            elif path == "/api/project/copy":
-                self._json({"ok": True, "key": copy_project(str(body.get("key", "")))})
-            elif path == "/api/quit":
-                self._json({"ok": True})
-                threading.Thread(target=self.server.shutdown, daemon=True).start()
-            else:
-                self._json({"error": "not found"}, 404)
-        except (ApiError, ProjectError, ValueError) as exc:
+            if HOSTED and key.startswith(BROWSER) and path in BROWSER_OPS:
+                with sandbox(body.get("files")) as root:
+                    out = self._post(path, body)
+                    if path in WRITE_OPS:
+                        out["files"] = export_files(root)
+                self._json(out)
+                return
+            self._json(self._post(path, body))
+        except NotFound:
+            self._json({"error": "not found"}, 404)
+        except (ApiError, ProjectError, ValueError, yaml.YAMLError) as exc:
             self._json({"error": str(exc)}, 400)
 
+    def _post(self, path: str, body: dict) -> dict:
+        key = str(body.get("key", ""))
+        if path == "/api/project":
+            return project_payload(key)
+        if path == "/api/impact":
+            return impact_payload(key, [str(c) for c in (body.get("changed") or [])])
+        if path == "/api/ask":
+            return ask(str(body.get("question", "")), body.get("sector"))
+        if path == "/api/artifact":
+            return {"ok": True, "id": save_artifact(key, str(body.get("kind", "")), body.get("data") or {},
+                                                    bool(body.get("is_new")))}
+        if path == "/api/artifact/delete":
+            delete_artifact(key, str(body.get("id", "")))
+            return {"ok": True}
+        if path == "/api/record":
+            return {"ok": True, "fingerprint": record_result(key, str(body.get("test", "")),
+                                                             str(body.get("status", "")), str(body.get("note", "")))}
+        if path in ("/api/project/new", "/api/project/copy"):
+            r = (new_project(str(body.get("name", "")), str(body.get("sector", "")))
+                 if path == "/api/project/new" else copy_project(key))
+            return {"ok": True, **r} if isinstance(r, dict) else {"ok": True, "key": r}
+        if path == "/api/quit":
+            threading.Thread(target=self.server.shutdown, daemon=True).start()
+            return {"ok": True}
+        raise NotFound()
 
 def serve(port: int = DEFAULT_PORT, open_browser: bool = True) -> int:
     try:

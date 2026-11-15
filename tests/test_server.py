@@ -140,25 +140,53 @@ def test_copy_name_drops_sample_label(dirs):
     assert "sample" not in name.lower() and name.endswith("(my copy)")
 
 
-def test_hosted_mode_is_view_only(dirs, monkeypatch):
+def test_hosted_mode_keeps_projects_in_the_browser(dirs, monkeypatch):
     monkeypatch.setattr(server, "HOSTED", True)
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
     port = httpd.server_address[1]
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
     try:
-        def req(method, path, body=None):
+        def post(path, body):
             c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
-            headers = {"Host": "safetygraph.example.app", "Content-Type": "application/json"}
-            c.request(method, path, body=json.dumps(body) if body is not None else None, headers=headers)
+            c.request("POST", path, body=json.dumps(body),
+                      headers={"Host": "safetygraph.example.app", "Content-Type": "application/json"})
             r = c.getresponse()
-            return r.status, r.read()
+            return r.status, json.loads(r.read())
 
-        status, body = req("GET", "/api/status")
-        assert status == 200 and json.loads(body)["hosted"] is True
-        status, body = req("POST", "/api/project/copy", {"key": "examples/ev-bms"})
-        assert status == 400 and b"view-only" in body
-        status, body = req("POST", "/api/impact", {"key": "examples/ev-bms", "changed": ["src/cell_monitor.c"]})
-        assert status == 200 and json.loads(body)["highest"] == "ASIL D"
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        c.request("GET", "/api/status", headers={"Host": "safetygraph.example.app"})
+        assert json.loads(c.getresponse().read())["hosted"] is True
+
+        # copy a sample: the files come back, nothing is written on the server
+        status, cp = post("/api/project/copy", {"key": "examples/ev-bms"})
+        assert status == 200 and cp["key"].startswith("browser/") and "src/cell_monitor.c" in cp["files"]
+        assert cp["name"] == "EV battery management system (my copy)"
+        key, files = cp["key"], cp["files"]
+
+        # edit it: the changed files come back
+        status, r = post("/api/artifact", {"key": key, "files": files, "kind": "hazard", "is_new": True,
+                                           "data": {"id": "H-07", "title": "Charger fault", "integrity": "ASIL B"}})
+        assert status == 200 and "H-07" in r["files"]["hazards.yaml"]
+        files = r["files"]
+        status, r = post("/api/record", {"key": key, "files": files, "test": "T-01", "status": "pass"})
+        files = r["files"]
+        status, data = post("/api/project", {"key": key, "files": files})
+        assert status == 200 and data["sample"] is False
+        errors = {(f["rule"], f["artifact"]) for f in data["findings"] if f["severity"] == "error"}
+        assert ("hazard_unmitigated", "H-07") in errors and ("result_stale", "T-01") not in errors
+        status, imp = post("/api/impact", {"key": key, "files": files, "changed": ["src/cell_monitor.c"]})
+        assert status == 200 and imp["highest"] == "ASIL D"
+
+        # samples stay read-only, the AI is local only, file names are checked
+        status, r = post("/api/record", {"key": "examples/ev-bms", "test": "T-01", "status": "pass"})
+        assert status == 400 and "read-only" in r["error"]
+        status, r = post("/api/ask", {"question": "battery"})
+        assert status == 400 and "download" in r["error"].lower()
+        bad = dict(files, **{"../evil.txt": "x"})
+        status, r = post("/api/project", {"key": key, "files": bad})
+        assert status == 400
+        status, r = post("/api/project", {"key": key})
+        assert status == 400
     finally:
         httpd.shutdown()
         httpd.server_close()

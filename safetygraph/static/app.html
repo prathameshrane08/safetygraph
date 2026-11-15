@@ -139,6 +139,7 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; border-top: 0; }
     <div class="navfoot">
       <div><span class="dot" id="aidot"></span><span id="aistatus">Checking AI model…</span></div>
       <div id="libstatus"></div>
+      <a id="dllink" href="https://github.com/prathameshrane08/safetygraph#install-on-your-computer" target="_blank" rel="noopener" hidden>⬇ Download the free app</a>
       <div class="row"><button class="btn small" id="themebtn" type="button">Light / dark</button>
       <button class="btn small danger" id="quitbtn" type="button">Quit</button></div>
     </div>
@@ -153,6 +154,10 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; border-top: 0; }
     <div id="samplebanner" class="banner" hidden>
       <span>This is a <b>sample project</b>, so it's read-only (the demo depends on it). Make your own copy to add, edit or record test results.</span>
       <button class="btn primary small" id="copybtn" type="button">Make my own copy</button>
+    </div>
+    <div id="browserbanner" class="banner" hidden>
+      <span>This copy is saved <b>only in this browser</b>. To keep projects on your own computer, <a href="https://github.com/prathameshrane08/safetygraph#install-on-your-computer" target="_blank" rel="noopener">download the free app</a>.</span>
+      <button class="btn small danger" id="removebtn" type="button">Remove this copy</button>
     </div>
     <div id="page"></div>
   </main>
@@ -170,11 +175,27 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; border-top: 0; }
   const KIND_LABEL = { hazard: 'Hazard', requirement: 'Requirement', component: 'Component', test: 'Test', file: 'Source file' };
 
   // ---------- helpers ----------
+  // Online demo: a visitor's own projects are kept in this browser and sent with each request.
+  const BKEY = 'sg-browser-projects';
+  let bmem = null;
+  const isB = k => typeof k === 'string' && k.startsWith('browser/');
+  function bstore() {
+    if (!bmem) { try { bmem = JSON.parse(localStorage.getItem(BKEY) || '{}') || {}; } catch (e) { bmem = {}; } }
+    return bmem;
+  }
+  function bsave() {
+    try { localStorage.setItem(BKEY, JSON.stringify(bstore())); }
+    catch (e) { toast('This browser blocked saving, so changes last only until you close the tab.'); }
+  }
+  function bkeep(r) { bstore()[r.key] = { name: r.name, sector: r.sector, files: r.files }; bsave(); }
+
   async function api(path, body) {
+    if (body && isB(body.key) && bstore()[body.key]) body = { ...body, files: bstore()[body.key].files };
     const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
     const r = await fetch(path, opt);
     const j = await r.json().catch(() => ({ error: 'Bad response from the app' }));
     if (!r.ok) throw new Error(j.error || 'Request failed');
+    if (body && isB(body.key) && j.files && bstore()[body.key]) { bstore()[body.key].files = j.files; bsave(); delete j.files; }
     return j;
   }
   let toastT;
@@ -214,7 +235,8 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; border-top: 0; }
 
   // ---------- loading ----------
   async function loadProjects(selectKey) {
-    S.projects = await api('/api/projects');
+    S.projects = (await api('/api/projects')).concat(
+      Object.entries(bstore()).map(([key, p]) => ({ key, name: p.name, sector: p.sector, sample: false, browser: true })));
     const sel = $('#projsel');
     sel.innerHTML = S.projects.map(p => `<option value="${esc(p.key)}">${esc(p.name)}${p.sample && !/sample/i.test(p.name) ? ' (sample)' : ''}</option>`).join('');
     let key = selectKey;
@@ -229,10 +251,11 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; border-top: 0; }
     if (!key) { S.data = null; render(); return; }
     try { localStorage.setItem('sg-project', key); } catch (e) {}
     $('#page').innerHTML = '<div class="empty"><span class="spinner"></span> Loading…</div>';
-    try { S.data = await api('/api/project?key=' + encodeURIComponent(key)); }
+    try { S.data = isB(key) ? await api('/api/project', { key }) : await api('/api/project?key=' + encodeURIComponent(key)); }
     catch (e) { S.data = null; $('#page').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
     $('#sectorpill').textContent = S.data.sector + ' · ' + S.data.standards;
     $('#samplebanner').hidden = !S.data.sample;
+    $('#browserbanner').hidden = !isB(key);
     const errs = S.data.findings.filter(f => f.severity === 'error').length;
     const c = $('#c-findings'); c.textContent = S.data.findings.length || ''; c.classList.toggle('bad', errs > 0);
     $('#c-suggest').textContent = S.data.suggestions.filter(s => s.status === 'missing').length || '';
@@ -247,8 +270,9 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; border-top: 0; }
       $('#libstatus').textContent = `${S.status.clauses.toLocaleString()} law clauses · ${S.status.recalls.toLocaleString()} recalls`;
       if (S.status.hosted) {
         $('#aistatus').textContent = 'AI runs in the desktop app';
-        ['#copybtn', '#newprojbtn', '#quitbtn'].forEach(s => $(s).hidden = true);
-        $('#samplebanner span').innerHTML = '<b>Online demo</b>: view-only. Explore the samples here; download the SafetyGraph app to edit, record tests or ask the AI.';
+        $('#quitbtn').hidden = true;
+        $('#dllink').hidden = false;
+        $('#samplebanner span').innerHTML = '<b>Online demo.</b> This sample is read-only. Click <b>Make my own copy</b> to try editing; your copy is saved only in this browser.';
       }
     } catch (e) { $('#aistatus').textContent = 'Status unavailable'; }
   }
@@ -630,8 +654,16 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; border-top: 0; }
 
   // ---------- projects ----------
   $('#copybtn').onclick = async () => {
-    try { const r = await api('/api/project/copy', { key: S.key }); await loadProjects(r.key); toast('Your own copy is ready. You can edit it now.'); }
+    try { const r = await api('/api/project/copy', { key: S.key }); if (r.files) bkeep(r); await loadProjects(r.key); toast('Your own copy is ready. You can edit it now.'); }
     catch (e) { toast(e.message); }
+  };
+  $('#removebtn').onclick = () => {
+    const key = S.key;
+    confirmInline($('#page'), 'Remove this copy from this browser? This cannot be undone.', async () => {
+      delete bstore()[key]; bsave();
+      try { localStorage.removeItem('sg-project'); } catch (e) {}
+      await loadProjects(); toast('Copy removed.');
+    });
   };
   $('#newprojbtn').onclick = () => {
     $('#modalcard').innerHTML = `<h3 style="font-size:16px">New project</h3>
@@ -643,7 +675,7 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; border-top: 0; }
     $('#modal').classList.add('on'); setTimeout(() => $('#np-name').focus(), 30);
     $('#np-cancel').onclick = closeEditor;
     $('#np-save').onclick = async () => {
-      try { const r = await api('/api/project/new', { name: $('#np-name').value, sector: $('#np-sector').value }); closeEditor(); await loadProjects(r.key); go('map'); toast('Project created. Start by adding a hazard.'); }
+      try { const r = await api('/api/project/new', { name: $('#np-name').value, sector: $('#np-sector').value }); if (r.files) bkeep(r); closeEditor(); await loadProjects(r.key); go('map'); toast('Project created. Start by adding a hazard.'); }
       catch (e) { $('#np-err').textContent = e.message; }
     };
   };

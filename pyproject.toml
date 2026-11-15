@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "safetygraph"
-version = "0.1.0"
+version = "0.2.0"
 description = "Traceability, gap checks and change impact analysis for safety-critical engineering (ISO 26262, IEC 62304, IEC 61508)"
 requires-python = ">=3.10"
 dependencies = ["pyyaml>=6.0", "certifi>=2024.0"]

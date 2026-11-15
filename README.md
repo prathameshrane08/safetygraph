@@ -1,6 +1,7 @@
 # SafetyGraph
 
-**Live demo (view-only):** https://safetygraph.vercel.app
+**Try it online:** https://safetygraph.vercel.app (no install; your edits stay in your browser)  
+**Install it:** [free download](#install-on-your-computer) for Mac, Windows and Linux; your data stays on your computer.
 
 **A live safety case for safety-critical engineering.** SafetyGraph links hazards → safety requirements → components → source code → tests → evidence. It tells you what is missing and what a change breaks, with the trace path behind every answer.
 
@@ -32,12 +33,21 @@ Every EV maker, battery and charger supplier, grid equipment vendor and medical 
 
 Design rule: **code computes every fact.** Nothing in a finding or impact report is guessed. A language model may later *explain* results, but it never decides them.
 
-## Use the app
+## Install on your computer
 
-```bash
-python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-./scripts/make-mac-app.sh        # builds SafetyGraph.app in ~/Applications (macOS)
-```
+Your projects stay on your own machine: nothing is uploaded. You need [Python 3.10+](https://www.python.org/downloads/).
+
+1. Download: the green **Code** button above → **Download ZIP**, then unzip it (or `git clone` this repository).
+2. Install and start:
+   - **Mac:** double-click **Install SafetyGraph (Mac).command**. If macOS says it is from an unidentified developer, right-click it → **Open**. It adds SafetyGraph to your Applications.
+   - **Windows:** double-click **SafetyGraph (Windows).bat** (it installs the first time, then starts the app).
+   - **Linux / by hand:**
+     ```bash
+     python3 -m venv .venv && .venv/bin/pip install -e .
+     .venv/bin/safetygraph app
+     ```
+
+## Use the app
 
 Then open **SafetyGraph** from Launchpad or Spotlight. It runs on your computer only (127.0.0.1) and opens in the browser:
 
@@ -51,7 +61,9 @@ Then open **SafetyGraph** from Launchpad or Spotlight. It runs on your computer 
 | Tests | record a pass or fail; results that the code has moved past show as outdated |
 | Regulations & AI | search 2,000+ clauses of US regulations or ask a question; the local AI answers only from the law text and cites it |
 
-Sample projects are read-only (the demo and tests depend on them); **Make my own copy** gives you an editable one. **+ New project** starts from scratch. On other systems, run `safetygraph app` instead of the macOS script.
+Sample projects are read-only (the demo and tests depend on them); **Make my own copy** gives you an editable one. **+ New project** starts from scratch.
+
+**Online demo:** https://safetygraph.vercel.app runs the same app. Copies and new projects made there are kept only in the visitor's browser (each request sends the project to a stateless server function, which works on it in a temporary folder and returns the changed files). The AI assistant needs the local install.
 
 ## Command line
 
@@ -162,3 +174,7 @@ The language model is optional and never decides anything. Findings, impact sets
 - Clause references point you to the relevant part of a standard. They are not quotations. Confirm them against your licensed edition.
 - Public data under `data/` is US federal regulation text (public domain) and public recall records. Refresh it with the fetch commands.
 - ASIL determination uses the additive form of the ISO 26262-3 table (S+E+C: 10→D, 9→C, 8→B, 7→A, otherwise QM).
+
+## License
+
+MIT, see [LICENSE](LICENSE).
