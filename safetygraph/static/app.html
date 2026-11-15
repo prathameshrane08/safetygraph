@@ -245,6 +245,11 @@ th { color: var(--muted); font-weight: 500; font-size: 12px; border-top: 0; }
       $('#aidot').classList.toggle('on', !!S.status.model);
       $('#aistatus').textContent = S.status.model ? 'AI model ready (' + S.status.model + ')' : 'AI model off (open Ollama)';
       $('#libstatus').textContent = `${S.status.clauses.toLocaleString()} law clauses · ${S.status.recalls.toLocaleString()} recalls`;
+      if (S.status.hosted) {
+        $('#aistatus').textContent = 'AI runs in the desktop app';
+        ['#copybtn', '#newprojbtn', '#quitbtn'].forEach(s => $(s).hidden = true);
+        $('#samplebanner span').innerHTML = '<b>Online demo</b>: view-only. Explore the samples here; download the SafetyGraph app to edit, record tests or ask the AI.';
+      }
     } catch (e) { $('#aistatus').textContent = 'Status unavailable'; }
   }
 

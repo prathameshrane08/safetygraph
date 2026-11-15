@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
 import shutil
 import threading
@@ -31,6 +32,9 @@ SAMPLES = HOME / "examples"
 MINE = HOME / "projects"
 STATIC = Path(__file__).resolve().parent / "static"
 DEFAULT_PORT = 8765
+# Online demo mode (e.g. Vercel): any host name, view-only, no local AI.
+HOSTED = os.environ.get("SAFETYGRAPH_HOSTED") == "1"
+VIEW_ONLY = "This online demo is view-only. Download the SafetyGraph app to edit, record tests or ask the AI."
 
 _ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.\-]{0,63}$")
 
@@ -325,11 +329,13 @@ def status() -> dict:
     from . import llm
 
     regs, incidents = libraries()
-    try:
-        model = llm.pick_model()
-    except llm.LLMUnavailable:
-        model = None
-    return {"model": model, "clauses": len(regs), "recalls": len(incidents),
+    model = None
+    if not HOSTED:
+        try:
+            model = llm.pick_model()
+        except llm.LLMUnavailable:
+            pass
+    return {"model": model, "hosted": HOSTED, "clauses": len(regs), "recalls": len(incidents),
             "sectors": {k: {"label": s.label, "levels": list(s.levels)} for k, s in SECTORS.items()}}
 
 
@@ -365,6 +371,8 @@ class Handler(BaseHTTPRequestHandler):
     def _guard(self) -> None:
         # Only accept requests addressed to this machine (blocks DNS-rebinding style access).
         host = (self.headers.get("Host") or "").split(":")[0]
+        if HOSTED:
+            return
         if host not in ("127.0.0.1", "localhost"):
             raise ApiError("forbidden host")
 
@@ -395,6 +403,8 @@ class Handler(BaseHTTPRequestHandler):
                 raise ApiError("expected JSON")
             body = self._body()
             path = urlparse(self.path).path
+            if HOSTED and path != "/api/impact":
+                raise ApiError(VIEW_ONLY)
             if path == "/api/impact":
                 self._json(impact_payload(body.get("key", ""), list(body.get("changed") or [])))
             elif path == "/api/ask":

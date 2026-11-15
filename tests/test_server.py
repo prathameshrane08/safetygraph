@@ -138,3 +138,28 @@ def test_copy_name_drops_sample_label(dirs):
     key = server.copy_project("examples/ev-bms")
     name = next(p["name"] for p in server.list_projects() if p["key"] == key)
     assert "sample" not in name.lower() and name.endswith("(my copy)")
+
+
+def test_hosted_mode_is_view_only(dirs, monkeypatch):
+    monkeypatch.setattr(server, "HOSTED", True)
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+    port = httpd.server_address[1]
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        def req(method, path, body=None):
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+            headers = {"Host": "safetygraph.example.app", "Content-Type": "application/json"}
+            c.request(method, path, body=json.dumps(body) if body is not None else None, headers=headers)
+            r = c.getresponse()
+            return r.status, r.read()
+
+        status, body = req("GET", "/api/status")
+        assert status == 200 and json.loads(body)["hosted"] is True
+        status, body = req("POST", "/api/project/copy", {"key": "examples/ev-bms"})
+        assert status == 400 and b"view-only" in body
+        status, body = req("POST", "/api/impact", {"key": "examples/ev-bms", "changed": ["src/cell_monitor.c"]})
+        assert status == 200 and json.loads(body)["highest"] == "ASIL D"
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert not dirs[1].exists()
